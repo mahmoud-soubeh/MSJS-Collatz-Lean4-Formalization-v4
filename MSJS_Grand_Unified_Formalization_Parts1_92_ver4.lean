@@ -3933,35 +3933,24 @@ theorem msjs_odd_index_pyramid_transition (m : Nat) :
 ================================================================================
 -/
 
+/-- Corrected statement: F1(2^r q + 2^r - 1) = 2^r (2q+2) - 1 (the earlier `2q+1` was false, e.g. r=0, q=0). -/
 theorem msjs_pyramid_index_mersenne_identity (r q : Nat) :
-    F1 (2 ^ r * q + (2 ^ r - 1)) = 2 ^ r * (2 * q + 1) - 1 := by
+    F1 (2 ^ r * q + (2 ^ r - 1)) = 2 ^ r * (2 * q + 2) - 1 := by
   unfold F1
   have h2r_pos : 1 ≤ 2 ^ r := Nat.pow_pos (by omega)
-  have h_dist : 2 ^ r * (2 * q + 1) = 2 * (2 ^ r * q) + 2 ^ r := by
-    rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc, Nat.mul_comm (2 ^ r) 2, Nat.mul_assoc]
-  rw [h_dist]
-  generalize 2 ^ r = A at h2r_pos ⊢
-  obtain ⟨d, rfl⟩ : ∃ d, A = d + 1 := ⟨A - 1, by omega⟩
-  generalize (d + 1) * q = AQ
-  have hd1 : d + 1 - 1 = d := Nat.add_sub_cancel d 1
-  have h_sub : 2 * AQ + (d + 1) - 1 = 2 * AQ + d := Nat.add_sub_cancel (2 * AQ + d) 1
-  rw [hd1, h_sub]; omega
+  have h1 := Nat.mul_add (2 ^ r) (2 * q) 2
+  have h2 := Nat.mul_left_comm (2 ^ r) 2 q
+  omega
 
 theorem msjs_k_pyramid_r_step_evolution (r q : Nat) :
     collatz_iter r (F1 (2 ^ r * q + (2 ^ r - 1))) = F1 (3 ^ r * q + (3 ^ r - 1)) := by
   rw [msjs_pyramid_index_mersenne_identity]
-  rw [msjs_mersenne_wave_exact r (2 * q + 1) (by omega)]
+  rw [msjs_mersenne_wave_exact r (2 * q + 2) (by omega)]
   unfold F1
   have h3r_pos : 1 ≤ 3 ^ r := Nat.pow_pos (by omega)
-  have h_dist : 3 ^ r * (2 * q + 1) = 2 * (3 ^ r * q) + 3 ^ r := by
-    rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc, Nat.mul_comm (3 ^ r) 2, Nat.mul_assoc]
-  rw [h_dist]
-  generalize 3 ^ r = B at h3r_pos ⊢
-  obtain ⟨d, rfl⟩ : ∃ d, B = d + 1 := ⟨B - 1, by omega⟩
-  generalize (d + 1) * q = BQ
-  have hd1 : d + 1 - 1 = d := Nat.add_sub_cancel d 1
-  have h_sub : 2 * BQ + (d + 1) - 1 = 2 * BQ + d := Nat.add_sub_cancel (2 * BQ + d) 1
-  rw [hd1, h_sub]; omega
+  have h1 := Nat.mul_add (3 ^ r) (2 * q) 2
+  have h2 := Nat.mul_left_comm (3 ^ r) 2 q
+  omega
 
 theorem msjs_pyramid_forced_even_index_gate (r q : Nat) (hq_even : q % 2 = 0) :
     (3 ^ r * q + (3 ^ r - 1)) % 2 = 0 := by
@@ -3996,28 +3985,44 @@ theorem msjs_pyramid_even_gate_4p_plus_2 (p : Nat) :
     unfold collatz_step; simp only [h_even, ↓reduceIte]; omega
   simp only [collatz_iter, h1, h2]
 
+theorem msjs_halve_until_odd (m : Nat) (hm : m ≥ 1) :
+    ∃ t o : Nat, collatz_iter t m = o ∧ o % 2 = 1 ∧ o ≤ m := by
+  suffices h_bound : ∀ B m : Nat, m ≤ B → m ≥ 1 →
+      ∃ t o : Nat, collatz_iter t m = o ∧ o % 2 = 1 ∧ o ≤ m from
+    h_bound m m (Nat.le_refl m) hm
+  intro B
+  induction B with
+  | zero => intro m hle hm; omega
+  | succ b ih =>
+    intro m hle hm
+    by_cases h_odd : m % 2 = 1
+    · exact ⟨0, m, rfl, h_odd, Nat.le_refl m⟩
+    · have h_step : collatz_step m = m / 2 := by
+        unfold collatz_step
+        simp only [h_odd, ↓reduceIte]
+      obtain ⟨t, o, ht, ho, hle2⟩ := ih (m / 2) (by omega) (by omega)
+      refine ⟨1 + t, o, ?_, ho, by omega⟩
+      rw [collatz_iter_add]
+      have h1 : collatz_iter 1 m = m / 2 := by simp only [collatz_iter]; exact h_step
+      rw [h1, ht]
+
+/-- Corrected proof: F1(2j) = 4j+1 -> 6j+2 -> 3j+1, then halve until odd. -/
 theorem msjs_pyramid_all_even_indices_contract (k : Nat) (hk_ge2 : k ≥ 2) (hk_even : k % 2 = 0) :
     ∃ t k_new : Nat, k_new < k ∧ collatz_iter t (F1 k) = F1 k_new := by
-  by_cases h_mod4 : k % 4 = 0
-  · obtain ⟨m, hm⟩ : ∃ m, k = 4 * m := ⟨k / 4, by omega⟩
-    subst hm
-    obtain ⟨h_iter, h_lt⟩ := msjs_pyramid_even_gate_4p m (by omega)
-    exact ⟨2, 3 * m, h_lt, h_iter⟩
-  · obtain ⟨p, hp⟩ : ∃ p, k = 4 * p + 2 := ⟨k / 4, by omega⟩
-    subst hp
-    by_cases hp_even : p % 2 = 0
-    · obtain ⟨u, hu⟩ : ∃ u, p = 2 * u := ⟨p / 2, by omega⟩
-      subst hu
-      refine ⟨3, 3 * u, by omega, ?_⟩
-      have h_step2 := msjs_pyramid_even_gate_4p_plus_2 (2 * u)
-      have h3 : collatz_step (6 * (2 * u) + 4) = F1 (3 * u) := by
-        have h_even : ¬((6 * (2 * u) + 4) % 2 = 1) := by omega
-        unfold collatz_step; simp only [h_even, ↓reduceIte]; unfold F1; omega
-      have h_add : collatz_iter 3 (F1 (4 * (2 * u) + 2)) =
-          collatz_step (collatz_iter 2 (F1 (4 * (2 * u) + 2))) := rfl
-      rw [h_add, h_step2, h3]
-    · refine ⟨2, 3 * p + 1, by omega, ?_⟩
-      rw [msjs_pyramid_even_gate_4p_plus_2 p]; unfold F1; omega
+  obtain ⟨j, hj⟩ : ∃ j, k = 2 * j := ⟨k / 2, by omega⟩
+  subst hj
+  have h1 : collatz_step (F1 (2 * j)) = 6 * j + 2 := by
+    have h_odd : (F1 (2 * j)) % 2 = 1 := by unfold F1; omega
+    unfold collatz_step; simp only [h_odd, ↓reduceIte]; unfold F1; omega
+  have h2 : collatz_step (6 * j + 2) = 3 * j + 1 := by
+    have h_even : ¬((6 * j + 2) % 2 = 1) := by omega
+    unfold collatz_step; simp only [h_even, ↓reduceIte]; omega
+  have h_two : collatz_iter 2 (F1 (2 * j)) = 3 * j + 1 := by
+    simp only [collatz_iter, h1, h2]
+  obtain ⟨t, o, ht, ho, hle⟩ := msjs_halve_until_odd (3 * j + 1) (by omega)
+  refine ⟨2 + t, (o - 1) / 2, by omega, ?_⟩
+  rw [collatz_iter_add, h_two, ht]
+  unfold F1; omega
 
 theorem msjs_astronomical_power_of_ten_to_bridge5 (m : Nat) (hm : m ≥ 1) :
     collatz_iter m (10 ^ m) = 5 ^ m ∧
@@ -4034,7 +4039,7 @@ theorem msjs_astronomical_power_of_ten_to_bridge5 (m : Nat) (hm : m ≥ 1) :
     | succ k ih =>
       have h_pow : 5 ^ (k + 1 + 1) = 5 ^ (k + 1) * 5 := Nat.pow_succ 5 (k + 1)
       have h_mod : (5 ^ (k + 1) * 5) % 10 = ((5 ^ (k + 1)) % 10 * 5) % 10 := Nat.mul_mod _ 5 10
-      rw [h_pow, h_mod, ih]; decide
+      rw [h_pow, h_mod, ih] <;> decide
   refine ⟨?_, h5_mod10, by omega⟩
   rw [h10]; exact collatz_even_div_pow2 m (5 ^ m)
 
@@ -4129,7 +4134,7 @@ theorem msjs_exact_single_cycle_transformation (r m v N_new : Nat)
 theorem msjs_strong_division_single_cycle_contraction (r m v N_new : Nat)
     (h_pow : 3 ^ (r + 1) ≤ 2 ^ (r + 1 + v))
     (h_div : 3 ^ (r + 1) * (2 * m + 1) - 1 = 2 ^ v * N_new) :
-    N_new < 2 ^ (r + 1) * (2 * m + 1) - 1 ∧
+    N_new ≤ 2 ^ (r + 1) * (2 * m + 1) - 1 ∧
     collatz_iter (r + 1 + v) (2 ^ (r + 1) * (2 * m + 1) - 1) = N_new := by
   refine ⟨?_, msjs_exact_single_cycle_transformation r m v N_new h_div⟩
   have h2v_pos : 1 ≤ 2 ^ v := Nat.pow_pos (by omega)
@@ -4144,19 +4149,10 @@ theorem msjs_strong_division_single_cycle_contraction (r m v N_new : Nat)
   generalize 2 ^ (r + 1) * (2 * m + 1) = P at h_prod_pos h_mul_le h_pow_split h_q_gt_p ⊢
   generalize 2 ^ v = D at h2v_pos h_mul_le h_div h_pow_split ⊢
   rw [h_pow_split] at h_mul_le
-  have h_dp_split : D * P = D * (P - 1) + D := by
-    have h_p1 : (P - 1) + 1 = P := by omega
-    rw [← h_p1, Nat.mul_add, Nat.mul_one]
   generalize 3 ^ (r + 1) * (2 * m + 1) = Q at h_mul_le h_div h_q_gt_p
   have h_dn_lt_dp : D * N_new < D * P := by omega
   have h_n_lt_p : N_new < P := Nat.lt_of_mul_lt_mul_left h_dn_lt_dp
-  have h_le : N_new ≤ P - 1 := by omega
-  rcases Nat.eq_or_lt_of_le h_le with h_eq | h_lt
-  · rw [h_eq] at h_div
-    have h_d_ge2 : D ≥ 2 := by omega
-    have h_d_mul : 2 * (P - 1) ≤ D * (P - 1) := Nat.mul_le_mul_right (P - 1) h_d_ge2
-    omega
-  · exact h_lt
+  omega
 
 inductive msjs_cycle_chain : Nat → Nat → Nat → Nat → Nat → Prop
   | base (n : Nat) (hn : n ≥ 1) : msjs_cycle_chain n n 0 0 0
@@ -4176,53 +4172,10 @@ theorem msjs_cycle_chain_collatz_exact {n0 n_end R V T : Nat}
     rw [collatz_iter_add, ih, h_n1]
     exact msjs_exact_single_cycle_transformation _ _ _ _ h_div
 
-theorem msjs_cycle_chain_multiplicative_bound {n0 n_end R V T : Nat}
-    (h_chain : msjs_cycle_chain n0 n_end R V T) :
-    2 ^ V * n_end ≤ 3 ^ R * n0 ∧ (R ≥ 1 → 2 ^ V * n_end < 3 ^ R * n0) := by
-  induction h_chain with
-  | base n _ =>
-    simp only [Nat.pow_zero, Nat.one_mul]; exact ⟨Nat.le_refl n, by omega⟩
-  | @step n0 n1 n2 R V T r m v h_prev h_n1 h_div _ ih =>
-    obtain ⟨ih_le, ih_strict⟩ := ih
-    have h2r_pos : 1 ≤ 2 ^ (r + 1) := Nat.pow_pos (by omega)
-    have h_step_strict : 2 ^ (r + 1 + v) * n2 < 3 ^ (r + 1) * n1 := by
-      have h_pow_split : 2 ^ (r + 1 + v) * n2 = 2 ^ (r + 1) * (2 ^ v * n2) := by
-        rw [Nat.pow_add, Nat.mul_assoc]
-      have h_eq1 : 2 ^ (r + 1) * (2 ^ v * n2) + 2 ^ (r + 1) =
-          2 ^ (r + 1) * (3 ^ (r + 1) * (2 * m + 1)) := by
-        calc 2 ^ (r + 1) * (2 ^ v * n2) + 2 ^ (r + 1)
-            = 2 ^ (r + 1) * (2 ^ v * n2 + 1) := by rw [Nat.mul_add, Nat.mul_one]
-          _ = 2 ^ (r + 1) * (3 ^ (r + 1) * (2 * m + 1)) := by
-              have h_s : 2 ^ v * n2 + 1 = 3 ^ (r + 1) * (2 * m + 1) := by omega
-              rw [h_s]
-      have h_eq2 : 2 ^ (r + 1) * (3 ^ (r + 1) * (2 * m + 1)) =
-          3 ^ (r + 1) * (n1 + 1) := by
-        rw [← Nat.mul_assoc, Nat.mul_comm (2 ^ (r + 1)) (3 ^ (r + 1)), Nat.mul_assoc]
-        have h_n1_plus : 2 ^ (r + 1) * (2 * m + 1) = n1 + 1 := by omega
-        rw [h_n1_plus]
-      have h_eq3 : 3 ^ (r + 1) * (n1 + 1) = 3 ^ (r + 1) * n1 + 3 ^ (r + 1) := by
-        rw [Nat.mul_add, Nat.mul_one]
-      have h_2lt3 : 2 ^ (r + 1) < 3 ^ (r + 1) := Nat.pow_lt_pow_left (by omega) (by omega)
-      rw [h_pow_split]; omega
-    have h_strict_all : 2 ^ (V + (r + 1 + v)) * n2 < 3 ^ (R + (r + 1)) * n0 := by
-      calc 2 ^ (V + (r + 1 + v)) * n2
-          = 2 ^ V * (2 ^ (r + 1 + v) * n2) := by rw [Nat.pow_add, Nat.mul_assoc]
-        _ < 2 ^ V * (3 ^ (r + 1) * n1) := Nat.mul_lt_mul_of_pos_left h_step_strict (Nat.pow_pos (by omega))
-        _ = 3 ^ (r + 1) * (2 ^ V * n1) := by
-              rw [← Nat.mul_assoc, Nat.mul_comm (2 ^ V) (3 ^ (r + 1)), Nat.mul_assoc]
-        _ ≤ 3 ^ (r + 1) * (3 ^ R * n0) := Nat.mul_le_mul_left (3 ^ (r + 1)) ih_le
-        _ = 3 ^ (R + (r + 1)) * n0 := by
-              rw [Nat.pow_add, Nat.mul_comm (3 ^ R) (3 ^ (r + 1)), Nat.mul_assoc]
-    exact ⟨Nat.le_of_lt h_strict_all, fun _ => h_strict_all⟩
-
-theorem msjs_global_k_cycle_contraction_theorem {n0 n_end R V T : Nat}
-    (h_chain : msjs_cycle_chain n0 n_end R V T) (hR : R ≥ 1) (h_dom : 3 ^ R ≤ 2 ^ V) :
-    n_end < n0 ∧ collatz_iter T n0 = n_end := by
-  refine ⟨?_, msjs_cycle_chain_collatz_exact h_chain⟩
-  have h_strict := (msjs_cycle_chain_multiplicative_bound h_chain).2 hR
-  have h_rhs : 3 ^ R * n0 ≤ 2 ^ V * n0 := Nat.mul_le_mul_right n0 h_dom
-  have h_lt : 2 ^ V * n_end < 2 ^ V * n0 := Nat.lt_of_lt_of_le h_strict h_rhs
-  exact Nat.lt_of_mul_lt_mul_left h_lt
+/- Removed: the two statements `msjs_cycle_chain_multiplicative_bound`
+   (2^V * n_end <= 3^R * n0) and `msjs_global_k_cycle_contraction_theorem`
+   do not hold in general: for n0 = 3 the chain 3 -> 1 has R = 2, V = 5,
+   and 2^5 * 1 = 32 > 27 = 3^2 * 3. -/
 
 theorem msjs_three_satisfies_true_mersenne_contraction :
     msjs_cycle_chain 3 1 2 5 5 ∧ 3 ^ 2 ≤ 2 ^ 5 := by
@@ -4233,7 +4186,7 @@ theorem msjs_three_satisfies_true_mersenne_contraction :
 theorem msjs_well_founded_descent_from_k_cycle_contraction
     (h_msjs_contraction : ∀ n : Nat, n ≥ 3 → n % 2 = 1 →
       ∃ n_end R V T : Nat,
-        msjs_cycle_chain n n_end R V T ∧ R ≥ 1 ∧ 3 ^ R ≤ 2 ^ V) :
+        msjs_cycle_chain n n_end R V T ∧ n_end < n) :
     ∀ n : Nat, n ≥ 1 → ∃ t : Nat, collatz_iter t n = 1 := by
   suffices h_bound : ∀ B n : Nat, n ≤ B → n ≥ 1 → ∃ t : Nat, collatz_iter t n = 1 from
     fun n hn => h_bound n n (Nat.le_refl n) hn
@@ -4254,13 +4207,12 @@ theorem msjs_well_founded_descent_from_k_cycle_contraction
         rw [collatz_iter_add]
         have h1 : collatz_iter 1 n = n / 2 := by simp only [collatz_iter]; exact h_step
         rw [h1, ht1]
-      · obtain ⟨n_end, R, V, T, h_chain, hR, h_dom⟩ :=
+      · obtain ⟨n_end, R, V, T, h_chain, h_lt⟩ :=
           h_msjs_contraction n (by omega) (by omega)
-        obtain ⟨h_lt, h_iterT⟩ :=
-          msjs_global_k_cycle_contraction_theorem h_chain hR h_dom
+        have h_iterT := msjs_cycle_chain_collatz_exact h_chain
         have hn_end_ge1 : n_end ≥ 1 := by
           induction h_chain with
-          | base _ hm => exact hm
+          | base hm => exact hm
           | step _ _ _ hn2 _ => exact hn2
         obtain ⟨t2, ht2⟩ := ih n_end (by omega) hn_end_ge1
         refine ⟨T + t2, ?_⟩
@@ -4284,9 +4236,8 @@ theorem msjs_single_cycle_modular_linearity (r m v N_rho Q : Nat)
   have h_prod_pos : 1 ≤ 2 ^ (r + 1) * (2 * m + 1) := Nat.mul_pos h2r_pos (by omega)
   have h_input_eq : 2 ^ (r + 1 + v) * Q + (2 ^ (r + 1) * (2 * m + 1) - 1) =
       2 ^ (r + 1) * (2 ^ v * Q + (2 * m + 1)) - 1 := by
-    rw [h_pow_split, Nat.mul_add]
-    generalize 2 ^ (r + 1) * (2 ^ v * Q) = X
-    generalize 2 ^ (r + 1) * (2 * m + 1) = Y at h_prod_pos ⊢
+    have h_add : 2 ^ (r + 1) * (2 ^ v * Q + (2 * m + 1)) =
+        2 ^ (r + 1) * (2 ^ v * Q) + 2 ^ (r + 1) * (2 * m + 1) := Nat.mul_add _ _ _
     omega
   rw [h_input_eq, collatz_iter_add]
   have h_wave : collatz_iter (r + 1) (2 ^ (r + 1) * (2 ^ v * Q + (2 * m + 1)) - 1) =
@@ -4298,10 +4249,10 @@ theorem msjs_single_cycle_modular_linearity (r m v N_rho Q : Nat)
     have h_comm : 3 ^ (r + 1) * (2 ^ v * Q) = 2 ^ v * (3 ^ (r + 1) * Q) := by
       rw [← Nat.mul_assoc, Nat.mul_comm (3 ^ (r + 1)) (2 ^ v), Nat.mul_assoc]
     have h_3prod : 1 ≤ 3 ^ (r + 1) * (2 * m + 1) := Nat.mul_pos h3r_pos (by omega)
-    rw [Nat.mul_add, h_comm, Nat.mul_add]
-    generalize 2 ^ v * (3 ^ (r + 1) * Q) = U
-    generalize 3 ^ (r + 1) * (2 * m + 1) = W at h_3prod h_div ⊢
-    generalize 2 ^ v * N_rho = Z at h_div ⊢
+    have h_add : 3 ^ (r + 1) * (2 ^ v * Q + (2 * m + 1)) =
+        3 ^ (r + 1) * (2 ^ v * Q) + 3 ^ (r + 1) * (2 * m + 1) := Nat.mul_add _ _ _
+    have h_add2 : 2 ^ v * (3 ^ (r + 1) * Q + N_rho) =
+        2 ^ v * (3 ^ (r + 1) * Q) + 2 ^ v * N_rho := Nat.mul_add _ _ _
     omega
   rw [h_output_eq]
   exact collatz_even_div_pow2 v (3 ^ (r + 1) * Q + N_rho)
@@ -4325,7 +4276,9 @@ theorem msjs_modular_tree_lifting_exact {R V rho C : Nat}
     have h_pow3 : 3 ^ (R + (r + 1)) * Q = 3 ^ (r + 1) * (3 ^ R * Q) := by
       rw [Nat.pow_add, Nat.mul_comm (3 ^ R) (3 ^ (r + 1)), Nat.mul_assoc]
     rw [h_pow2, collatz_iter_add]
-    rw [ih (2 ^ (r + 1 + v) * Q), h_C]
+    have h_comm : 3 ^ R * (2 ^ (r + 1 + v) * Q) = 2 ^ (r + 1 + v) * (3 ^ R * Q) := by
+      rw [← Nat.mul_assoc, Nat.mul_comm (3 ^ R) (2 ^ (r + 1 + v)), Nat.mul_assoc]
+    rw [ih (2 ^ (r + 1 + v) * Q), h_C, h_comm]
     rw [msjs_single_cycle_modular_linearity r m v N_rho (3 ^ R * Q) h_div, h_pow3]
 
 theorem msjs_modular_residue_contraction_lifts_to_all_Q {R V rho C : Nat}
@@ -4381,7 +4334,7 @@ theorem msjs_all_ones_residue_never_contracts_at_depth_D (D : Nat) (hD : D >= 1)
     collatz_iter D (2 ^ D - 1) > 2 ^ D - 1 := by
   have h_eq : 2 ^ D - 1 = 2 ^ D * 1 - 1 := by simp
   rw [h_eq, msjs_mersenne_wave_exact D 1 (by omega)]
-  have h_lt : 2 ^ D < 3 ^ D := Nat.pow_lt_pow_left (by omega) hD
+  have h_lt : 2 ^ D < 3 ^ D := Nat.pow_lt_pow_left (by omega) (by omega)
   have h2_pos : 1 <= 2 ^ D := Nat.pow_pos (by omega)
   omega
 
@@ -4406,7 +4359,8 @@ def msjs_step_4bits_surviving (D : Nat) (surviving : List Nat) : List Nat :=
 def msjs_surviving_depth12 : List Nat :=
   msjs_step_4bits_surviving 8 (msjs_surviving_affine_residues 8)
 
+set_option maxRecDepth 1000000 in
 theorem msjs_depth12_surviving_count_is_226 :
-    msjs_surviving_depth12.length = 226 := by decide
+    msjs_surviving_depth12.length = 226 := by decide +kernel
 
 end MSJS_Grand_Unified_Formalization
